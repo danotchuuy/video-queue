@@ -85,6 +85,7 @@ export default function VideoDetails({ video, series, onChanged, onClose }: Prop
     )
 
   const links = [
+    { label: 'Original video', url: video.url },
     { label: 'VOD', url: video.vod_url },
     { label: 'Edited file', url: video.edit_url },
     { label: 'Patreon', url: video.patreon_url },
