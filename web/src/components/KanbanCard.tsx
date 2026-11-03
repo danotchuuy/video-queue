@@ -32,7 +32,6 @@ export default function KanbanCard({
     }
   }
 
-  const sub = [series?.title, video.episode && `#${video.episode}`].filter(Boolean).join(' ')
   const cls = ['kanban-card', selected && 'selected', dragging && 'dragging'].filter(Boolean).join(' ')
 
   return (
@@ -47,22 +46,29 @@ export default function KanbanCard({
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
     >
-      <Thumbnail videoId={video.youtube_video_id} title="" seconds={video.duration_seconds} size="fill" />
-      <div className="kanban-title">{video.title}</div>
-      {sub && <div className="muted small kanban-sub">{sub}</div>}
-      {video.editor_name && <div className="muted small kanban-sub">✎ {video.editor_name}</div>}
-      {column === 'posted' && (
-        <div className="pipeline-platforms">
-          {[
-            { short: 'P', label: 'Patreon', on: video.patreon_url !== '' },
-            { short: 'YT', label: 'YouTube', on: video.youtube_url !== '' },
-          ].map((p) => (
-            <span key={p.label} className={p.on ? 'pipeline-platform on' : 'pipeline-platform'} title={p.label}>
-              {p.short}
-            </span>
-          ))}
+      <div className="media kanban-media">
+        <Thumbnail videoId={video.youtube_video_id} title="" seconds={video.duration_seconds} size="sm" />
+        <div className="grow">
+          <div className="kanban-title">
+            {video.episode && <span className="muted">#{video.episode} </span>}
+            {video.title}
+          </div>
+          {series && <div className="muted small kanban-sub">{series.title}</div>}
+          {video.editor_name && <div className="muted small kanban-sub">✎ {video.editor_name}</div>}
+          {column === 'posted' && (
+            <div className="pipeline-platforms">
+              {[
+                { short: 'P', label: 'Patreon', on: video.patreon_url !== '' },
+                { short: 'YT', label: 'YouTube', on: video.youtube_url !== '' },
+              ].map((p) => (
+                <span key={p.label} className={p.on ? 'pipeline-platform on' : 'pipeline-platform'} title={p.label}>
+                  {p.short}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   )
 }

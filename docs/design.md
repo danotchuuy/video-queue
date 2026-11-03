@@ -976,3 +976,16 @@ YouTube" chips (client-side, on empty `patreon_url`/`youtube_url`). Each column 
 (`web/src/pipelineSort.ts`): queue order, title, series & episode (natural order), reacted newest/oldest, posted
 newest/oldest (first of patreon_at/youtube_at), last updated. Missing dates sort last, and ties fall back to queue
 order. Per-column choices are kept in localStorage.
+
+## YouTube-only suggestions
+
+The suggestions channel only feeds the queue with YouTube videos.
+
+- The poller skips a suggestions-channel message unless `suggest.FirstVideoID` finds a video in its
+  text or in one of its embed URLs. Attachments, other sites, plain text and YouTube channel/playlist
+  links are skipped. Skipped messages still advance the cursor, so they are never read again (editing
+  a message to add a link later won't import it unless it is among the latest 100).
+- Migration `012_discard_linkless.sql` discards the pending suggestions already imported without a
+  video: content without "youtu", or a finished lookup that found no video ID. They get
+  `discard_reason = 'no_video'` (`store.DiscardNoVideo`); the Suggestions page shows
+  "Auto-discarded: no YouTube link". Restoring one works like any manual restore; nothing re-discards it.

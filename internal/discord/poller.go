@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/danotchuuy/video-queue/internal/store"
+	"github.com/danotchuuy/video-queue/internal/suggest"
 	"github.com/danotchuuy/video-queue/internal/twitch"
 )
 
@@ -266,9 +267,10 @@ func (p *Poller) upsertAll(ctx context.Context, srv store.Server, channelID stri
 	return nil
 }
 
-// toSuggestion converts a message; ok is false if it should be skipped.
+// toSuggestion converts a message; ok is false if it should be skipped
+// (filtered author/type, or no YouTube video link).
 func (p *Poller) toSuggestion(serverID int64, channelID string, m Message) (store.Suggestion, bool) {
-	if m.Author.Bot || (m.Type != 0 && m.Type != 19) {
+	if m.Author.Bot || (m.Type != 0 && m.Type != 19) || !linksYouTubeVideo(m) {
 		return store.Suggestion{}, false
 	}
 	content := m.Content
@@ -306,6 +308,20 @@ func (p *Poller) toSuggestion(serverID int64, channelID string, m Message) (stor
 		ReactionCount:    reactions,
 		PostedAt:         posted,
 	}, true
+}
+
+// linksYouTubeVideo reports whether the message's text or one of its embeds
+// links a YouTube video.
+func linksYouTubeVideo(m Message) bool {
+	if suggest.FirstVideoID(m.Content) != "" {
+		return true
+	}
+	for _, e := range m.Embeds {
+		if suggest.FirstVideoID(e.URL) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // maxClipTitleRunes caps a clip's title.

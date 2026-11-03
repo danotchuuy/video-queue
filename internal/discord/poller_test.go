@@ -227,6 +227,9 @@ func (d *fakeDiscord) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(out)
 }
 
+// ytLink is a YouTube video link; suggestions without one are skipped.
+const ytLink = "https://youtu.be/abcdefghijk"
+
 func msg(id int, content string) Message {
 	return Message{
 		ID: strconv.Itoa(id), Content: content, Timestamp: "2024-05-06T07:08:09.5+00:00",
@@ -253,7 +256,7 @@ func srvRow(id int64, channel string) store.Server {
 func TestSyncPaginatesAndPersistsCursor(t *testing.T) {
 	d, st, p := setup(t, srvRow(1, "chan"))
 	for i := 1; i <= 250; i++ {
-		d.set("chan", msg(i, "video "+strconv.Itoa(i)))
+		d.set("chan", msg(i, "video "+strconv.Itoa(i)+" "+ytLink))
 	}
 	if err := p.SyncServer(context.Background(), 1); err != nil {
 		t.Fatal(err)
@@ -282,7 +285,7 @@ func TestSyncStartsFromServerCursor(t *testing.T) {
 	row.SuggestionsCursor = "5"
 	d, st, p := setup(t, row)
 	for i := 1; i <= 8; i++ {
-		d.set("chan", msg(i, "v"))
+		d.set("chan", msg(i, ytLink))
 	}
 	if err := p.SyncServer(context.Background(), 1); err != nil {
 		t.Fatal(err)
@@ -301,37 +304,42 @@ func TestSyncFiltersAndContent(t *testing.T) {
 	bot.Author.Bot = true
 	sys := msg(2, "joined")
 	sys.Type = 7
-	reply := msg(3, "a reply")
+	reply := msg(3, "a reply "+ytLink)
 	reply.Type = 19
 	embed := msg(4, "")
-	embed.Embeds = []Embed{{URL: "http://embed"}}
+	embed.Embeds = []Embed{{URL: "https://www.youtube.com/watch?v=abcdefghijk"}}
 	attach := msg(5, "")
 	attach.Attachments = []Attachment{{URL: "http://attach"}}
 	empty := msg(6, "")
-	noGlobal := msg(7, "plain")
+	noGlobal := msg(7, "plain "+ytLink)
 	noGlobal.Author.GlobalName = ""
-	voted := msg(8, "popular")
+	voted := msg(8, "popular <"+ytLink+">")
 	voted.Reactions = []Reaction{{Count: 2}, {Count: 5}}
-	for _, m := range []Message{bot, sys, reply, embed, attach, empty, noGlobal, voted} {
+	text := msg(9, "no link here")
+	other := msg(10, "https://example.com/v/abcdefghijk")
+	channel := msg(11, "https://www.youtube.com/@someone")
+	linkEmbed := msg(12, "")
+	linkEmbed.Embeds = []Embed{{URL: "http://embed"}}
+	for _, m := range []Message{bot, sys, reply, embed, attach, empty, noGlobal, voted, text, other, channel, linkEmbed} {
 		d.set("chan", m)
 	}
 	if err := p.SyncServer(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"1", "2", "6"} {
+	for _, id := range []string{"1", "2", "5", "6", "9", "10", "11", "12"} {
 		if _, ok := st.suggestion(1, id); ok {
 			t.Errorf("message %s should be skipped", id)
 		}
 	}
-	if st.count() != 5 {
-		t.Errorf("suggestions = %d, want 5", st.count())
+	if st.count() != 4 {
+		t.Errorf("suggestions = %d, want 4", st.count())
 	}
 	get := func(id string) store.Suggestion { s, _ := st.suggestion(1, id); return s }
-	if get("3").Content != "a reply" {
+	if get("3").Content != "a reply "+ytLink {
 		t.Error("reply not kept")
 	}
-	if get("4").Content != "http://embed" || get("5").Content != "http://attach" {
-		t.Errorf("fallback: %q %q", get("4").Content, get("5").Content)
+	if get("4").Content != "https://www.youtube.com/watch?v=abcdefghijk" {
+		t.Errorf("embed fallback: %q", get("4").Content)
 	}
 	if get("7").AuthorName != "user" || get("7").AuthorUsername != "user" {
 		t.Errorf("author = %q / %q", get("7").AuthorName, get("7").AuthorUsername)
@@ -342,23 +350,23 @@ func TestSyncFiltersAndContent(t *testing.T) {
 	if get("8").ReactionCount != 7 {
 		t.Errorf("reactions = %d", get("8").ReactionCount)
 	}
-	if st.cursor(1) != "8" {
+	if st.cursor(1) != "12" {
 		t.Errorf("cursor = %q (skipped messages must still advance it)", st.cursor(1))
 	}
 }
 
 func TestSecondSyncFetchesNewerAndRefreshesReactions(t *testing.T) {
 	d, st, p := setup(t, srvRow(1, "chan"))
-	d.set("chan", msg(1, "one"))
-	d.set("chan", msg(2, "two"))
+	d.set("chan", msg(1, "one "+ytLink))
+	d.set("chan", msg(2, "two "+ytLink))
 	if err := p.SyncServer(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
 
-	liked := msg(2, "two")
+	liked := msg(2, "two "+ytLink)
 	liked.Reactions = []Reaction{{Count: 4}}
 	d.set("chan", liked)
-	d.set("chan", msg(3, "three"))
+	d.set("chan", msg(3, "three "+ytLink))
 	d.mu.Lock()
 	d.requests = nil
 	d.mu.Unlock()
@@ -386,9 +394,9 @@ func TestSecondSyncFetchesNewerAndRefreshesReactions(t *testing.T) {
 
 func TestServersSyncIndependently(t *testing.T) {
 	d, st, p := setup(t, srvRow(1, "chanA"), srvRow(2, "chanB"))
-	d.set("chanA", msg(10, "a1"))
-	d.set("chanA", msg(11, "a2"))
-	d.set("chanB", msg(5, "b1"))
+	d.set("chanA", msg(10, "a1 "+ytLink))
+	d.set("chanA", msg(11, "a2 "+ytLink))
+	d.set("chanB", msg(5, "b1 "+ytLink))
 	ctx := context.Background()
 	if err := p.SyncServer(ctx, 1); err != nil {
 		t.Fatal(err)
@@ -494,7 +502,7 @@ func (h *hookStore) GetServer(ctx context.Context, id int64) (store.Server, erro
 
 func TestSyncSerializedPerServer(t *testing.T) {
 	d, st, p := setup(t, srvRow(1, "chan"))
-	d.set("chan", msg(1, "one"))
+	d.set("chan", msg(1, "one "+ytLink))
 	var wg sync.WaitGroup
 	for i := 0; i < 8; i++ {
 		wg.Add(1)
@@ -530,7 +538,7 @@ func waitFor(t *testing.T, cond func() bool) {
 
 func TestRunStopsOnCancel(t *testing.T) {
 	d, st, p := setup(t, srvRow(1, "chan"))
-	d.set("chan", msg(1, "one"))
+	d.set("chan", msg(1, "one "+ytLink))
 	p.interval = 10 * time.Millisecond
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -561,7 +569,7 @@ func TestSyncWithoutMessageContentKeepsCursor(t *testing.T) {
 	}
 
 	// A page with at least one real message is processed normally.
-	d.set("chan", msg(4, "https://youtu.be/abc"))
+	d.set("chan", msg(4, ytLink))
 	if err := p.SyncServer(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}

@@ -172,6 +172,10 @@ fieldset.roles legend { font-size: 0.85rem; color: var(--muted); padding: 0 0.3r
 .kanban-card.dragging { opacity: 0.4; }
 .kanban-title { font-weight: 600; font-size: 0.9rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .kanban-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kanban-media { gap: 0.5rem; }
+.kanban-media .kanban-title { font-size: 0.85rem; }
+.kanban-media .kanban-sub { font-size: 0.75rem; }
+.kanban-media .pipeline-platforms { margin-top: 0.2rem; }
 
 .details-wrap { position: fixed; top: 0; right: 0; bottom: 0; width: 420px; z-index: 10; }
 .details { height: 100%; display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--border); box-shadow: -4px 0 12px rgba(0, 0, 0, 0.15); }

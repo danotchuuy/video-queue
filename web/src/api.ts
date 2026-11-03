@@ -137,7 +137,7 @@ export interface Suggestion {
   channel_title: string
   channel_handle: string
   self_suggestion: boolean
-  discard_reason: '' | 'self_suggestion'
+  discard_reason: '' | 'self_suggestion' | 'no_video'
   duration_seconds: number
   status: SuggestionStatus
   reviewed_by: string

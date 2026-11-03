@@ -104,7 +104,7 @@ func TestOpenFileWALAndReopen(t *testing.T) {
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*), MIN(applied_at) FROM schema_migrations`).Scan(&n, &applied2); err != nil {
 		t.Fatal(err)
 	}
-	if n != 11 || applied2 != applied1 {
+	if n != 12 || applied2 != applied1 {
 		t.Errorf("migrations re-applied: count=%d applied_at %q -> %q", n, applied1, applied2)
 	}
 }
@@ -2088,7 +2088,7 @@ func TestMigration007ResetsLookups(t *testing.T) {
 	now := fmtTime(time.Now())
 	if _, err := old.db.ExecContext(ctx,
 		`INSERT INTO suggestions (server_id, discord_message_id, channel_id, author_id, author_name, content, reaction_count,
-    posted_at, video_lookup_at, created_at, updated_at) VALUES (?, 'm1', 'ch', 'au', 'name', 'hi', 0, ?, ?, ?, ?)`,
+    posted_at, video_lookup_at, created_at, updated_at) VALUES (?, 'm1', 'ch', 'au', 'name', 'https://youtu.be/abcdefghijk', 0, ?, ?, ?, ?)`,
 		srv.ID, now, now, now, now); err != nil {
 		t.Fatal(err)
 	}
@@ -2107,6 +2107,67 @@ func TestMigration007ResetsLookups(t *testing.T) {
 	x := got[0]
 	if x.VideoLookupAt != nil || x.AuthorUsername != "" || x.ChannelHandle != "" || x.SelfSuggestion || x.DiscardReason != "" || x.SelfOverride {
 		t.Errorf("migrated row = %+v", x)
+	}
+}
+
+func TestMigration012DiscardsLinklessSuggestions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v11.db")
+	old := openLegacy(t, path)
+	if err := old.migrateUpTo(ctx, 11); err != nil {
+		t.Fatal(err)
+	}
+	srv, err := oldServer(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := fmtTime(time.Now())
+	rows := []struct {
+		msg, content, status, videoID string
+		looked                        bool
+		wantStatus                    SuggestionStatus
+		wantReason                    string
+	}{
+		{"plain", "watch this", "pending", "", false, SuggestionDiscarded, DiscardNoVideo},
+		{"other-site", "https://example.com/x", "pending", "", true, SuggestionDiscarded, DiscardNoVideo},
+		{"channel", "https://www.youtube.com/@someone", "pending", "", true, SuggestionDiscarded, DiscardNoVideo},
+		{"unlooked", "https://youtu.be/abcdefghijk", "pending", "", false, SuggestionPending, ""},
+		{"video", "https://youtu.be/abcdefghijk", "pending", "abcdefghijk", true, SuggestionPending, ""},
+		{"approved", "watch this", "approved", "", true, SuggestionApproved, ""},
+	}
+	ids := map[string]int64{}
+	for _, r := range rows {
+		var lookup any
+		if r.looked {
+			lookup = now
+		}
+		res, err := old.db.ExecContext(ctx,
+			`INSERT INTO suggestions (server_id, discord_message_id, channel_id, author_id, author_name, content, reaction_count,
+    posted_at, status, youtube_video_id, video_lookup_at, created_at, updated_at) VALUES (?, ?, 'ch', 'au', 'name', ?, 0, ?, ?, ?, ?, ?, ?)`,
+			srv.ID, r.msg, r.content, now, r.status, r.videoID, lookup, now, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[r.msg], _ = res.LastInsertId()
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(ctx, path)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer s.Close()
+	for _, r := range rows {
+		got, err := s.GetSuggestion(ctx, srv.ID, ids[r.msg])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Status != r.wantStatus || got.DiscardReason != r.wantReason {
+			t.Errorf("%s: status %q reason %q, want %q %q", r.msg, got.Status, got.DiscardReason, r.wantStatus, r.wantReason)
+		}
+		if r.wantReason != "" && got.ReviewedAt == nil {
+			t.Errorf("%s: reviewed_at not set", r.msg)
+		}
 	}
 }
 
@@ -2212,8 +2273,8 @@ func TestMigration008OnExistingDB(t *testing.T) {
 	if err != nil || len(l) != 1 || l[0].EditorID != "" || l[0].EditorName != "" {
 		t.Fatalf("videos = %+v, %v", l, err)
 	}
-	if n := count(t, s, `SELECT COUNT(*) FROM schema_migrations`); n != 11 {
-		t.Errorf("migrations = %d, want 11", n)
+	if n := count(t, s, `SELECT COUNT(*) FROM schema_migrations`); n != 12 {
+		t.Errorf("migrations = %d, want 12", n)
 	}
 }
 
@@ -2411,8 +2472,8 @@ func TestMigration009OnExistingDB(t *testing.T) {
 	if n, err := s.RemoveSuggestions(ctx, 1, []int64{l[0].ID}, time.Now()); err != nil || n != 1 {
 		t.Fatalf("remove = %d, %v", n, err)
 	}
-	if n := count(t, s, `SELECT COUNT(*) FROM schema_migrations`); n != 11 {
-		t.Errorf("migrations = %d, want 11", n)
+	if n := count(t, s, `SELECT COUNT(*) FROM schema_migrations`); n != 12 {
+		t.Errorf("migrations = %d, want 12", n)
 	}
 }
 
@@ -2924,8 +2985,8 @@ func TestMigration010OnExistingDB(t *testing.T) {
 	if l, err := s.ListClips(ctx, ClipFilter{ServerID: 1}); err != nil || len(l) != 1 {
 		t.Fatalf("clips = %+v, %v", l, err)
 	}
-	if n := count(t, s, `SELECT COUNT(*) FROM schema_migrations`); n != 11 {
-		t.Errorf("migrations = %d, want 11", n)
+	if n := count(t, s, `SELECT COUNT(*) FROM schema_migrations`); n != 12 {
+		t.Errorf("migrations = %d, want 12", n)
 	}
 }
 
@@ -3022,8 +3083,8 @@ func TestMigration011OnExistingDB(t *testing.T) {
 	if err != nil || g.ClipEditorRoleIDs == nil || len(g.ClipEditorRoleIDs) != 0 || g.VideoEditorRoleIDs == nil || len(g.VideoEditorRoleIDs) != 0 {
 		t.Fatalf("server = %+v, %v", g, err)
 	}
-	if n := count(t, s, `SELECT COUNT(*) FROM schema_migrations`); n != 11 {
-		t.Errorf("migrations = %d, want 11", n)
+	if n := count(t, s, `SELECT COUNT(*) FROM schema_migrations`); n != 12 {
+		t.Errorf("migrations = %d, want 12", n)
 	}
 }
 

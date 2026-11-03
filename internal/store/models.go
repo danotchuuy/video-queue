@@ -233,7 +233,7 @@ type Suggestion struct {
 	VideoLookupAt   *time.Time `json:"-"` // nil = not looked up yet
 	ChannelHandle   string     `json:"channel_handle"`
 	SelfSuggestion  bool       `json:"self_suggestion"`
-	DiscardReason   string     `json:"discard_reason"` // "" or DiscardSelfSuggestion
+	DiscardReason   string     `json:"discard_reason"` // "", DiscardSelfSuggestion or DiscardNoVideo
 	SelfOverride    bool       `json:"-"`
 	RemovedAt       *time.Time `json:"-"` // hidden from the Suggestions page; never re-imported
 	CreatedAt       time.Time  `json:"created_at"`
@@ -253,6 +253,10 @@ type SuggestionVideo struct {
 
 // DiscardSelfSuggestion is Suggestion.DiscardReason for automatic self-suggestion discards.
 const DiscardSelfSuggestion = "self_suggestion"
+
+// DiscardNoVideo is Suggestion.DiscardReason for suggestions discarded by
+// migration 012 because they link no YouTube video.
+const DiscardNoVideo = "no_video"
 
 // Suggester is one person who suggested a given YouTube video.
 type Suggester struct {

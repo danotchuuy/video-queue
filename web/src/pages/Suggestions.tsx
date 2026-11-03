@@ -213,6 +213,7 @@ export default function Suggestions() {
           </>
         )}
         {s.status === 'discarded' && s.discard_reason === 'self_suggestion' && ' · Auto-discarded: self-suggestion'}
+        {s.status === 'discarded' && s.discard_reason === 'no_video' && ' · Auto-discarded: no YouTube link'}
       </div>
     )
     return (
