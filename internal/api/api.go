@@ -994,7 +994,7 @@ func playlistIDFromURL(u string) string {
 
 // buildVideo validates in and returns a queued Video. On failure it has
 // already written the response and returns ok=false.
-func (a *API) buildVideo(w http.ResponseWriter, r *http.Request, srv store.Server, in videoInput, userID string) (store.Video, bool) {
+func (a *API) buildVideo(w http.ResponseWriter, r *http.Request, srv store.Server, in videoInput, u store.User) (store.Video, bool) {
 	title, msg := validTitle(in.Title)
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
@@ -1039,7 +1039,7 @@ func (a *API) buildVideo(w http.ResponseWriter, r *http.Request, srv store.Serve
 	return store.Video{
 		ServerID: srv.ID, SeriesID: in.SeriesID, Episode: in.Episode, Title: title, URL: in.URL,
 		Venue: venue, Status: store.StatusQueued, ScheduledFor: in.ScheduledFor,
-		Notes: in.Notes, CreatedBy: userID,
+		Notes: in.Notes, CreatedBy: u.DiscordID, AddedByName: displayName(u), Source: store.SourceManual,
 		YouTubeVideoID: videoIDFromURL(in.URL), ChannelTitle: channel, DurationSeconds: in.DurationSeconds,
 	}, true
 }
@@ -1092,7 +1092,7 @@ func (a *API) createVideo(w http.ResponseWriter, r *http.Request, srv store.Serv
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	v, ok := a.buildVideo(w, r, srv, in, u.DiscordID)
+	v, ok := a.buildVideo(w, r, srv, in, u)
 	if !ok {
 		return
 	}
@@ -1450,10 +1450,11 @@ func (a *API) approveSuggestion(w http.ResponseWriter, r *http.Request, srv stor
 		writeError(w, http.StatusConflict, "suggestion is not pending")
 		return
 	}
-	v, ok := a.buildVideo(w, r, srv, in, u.DiscordID)
+	v, ok := a.buildVideo(w, r, srv, in, u)
 	if !ok {
 		return
 	}
+	v.Source = store.SourceSuggestion
 	sg, video, err := a.st.ApproveSuggestion(r.Context(), srv.ID, id, v, u.DiscordID, a.now().UTC())
 	if err != nil {
 		a.storeError(w, r, err)
@@ -1643,10 +1644,10 @@ func pickItems(items []youtube.PlaylistItem, ids []string, skip map[string]bool)
 }
 
 // itemVideo builds the queued video for a playlist item.
-func itemVideo(serverID int64, seriesID *int64, venue store.Venue, it youtube.PlaylistItem, userID string) store.Video {
-	u := it.URL
-	if u == "" {
-		u = "https://www.youtube.com/watch?v=" + it.ID
+func itemVideo(serverID int64, seriesID *int64, venue store.Venue, it youtube.PlaylistItem, u store.User) store.Video {
+	link := it.URL
+	if link == "" {
+		link = "https://www.youtube.com/watch?v=" + it.ID
 	}
 	ch := it.ChannelTitle
 	if utf8.RuneCountInString(ch) > maxChannelLen {
@@ -1658,7 +1659,8 @@ func itemVideo(serverID int64, seriesID *int64, venue store.Venue, it youtube.Pl
 	}
 	return store.Video{
 		ServerID: serverID, SeriesID: seriesID, Episode: strconv.Itoa(it.Position), Title: it.Title,
-		URL: u, Venue: venue, Status: store.StatusQueued, CreatedBy: userID,
+		URL: link, Venue: venue, Status: store.StatusQueued,
+		CreatedBy: u.DiscordID, AddedByName: displayName(u), Source: store.SourcePlaylist,
 		YouTubeVideoID: it.ID, ChannelTitle: ch, DurationSeconds: dur,
 	}
 }
@@ -1731,7 +1733,7 @@ func (a *API) importSeries(w http.ResponseWriter, r *http.Request, srv store.Ser
 	}
 	videos := make([]store.Video, 0, len(picked))
 	for _, it := range picked {
-		videos = append(videos, itemVideo(srv.ID, nil, in.DefaultVenue, it, u.DiscordID))
+		videos = append(videos, itemVideo(srv.ID, nil, in.DefaultVenue, it, u))
 	}
 	s, created, err := a.st.CreateSeriesWithVideos(r.Context(), store.Series{
 		ServerID: srv.ID, Title: title, Creator: pl.ChannelTitle, URL: plURL,
@@ -1808,7 +1810,7 @@ func (a *API) importIntoSeries(w http.ResponseWriter, r *http.Request, srv store
 	if len(picked) > 0 {
 		videos := make([]store.Video, 0, len(picked))
 		for _, it := range picked {
-			videos = append(videos, itemVideo(srv.ID, &series.ID, series.DefaultVenue, it, u.DiscordID))
+			videos = append(videos, itemVideo(srv.ID, &series.ID, series.DefaultVenue, it, u))
 		}
 		if added, err = a.st.CreateVideos(r.Context(), videos); err != nil {
 			a.storeError(w, r, err)

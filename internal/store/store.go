@@ -801,7 +801,7 @@ func deleteScoped(ctx context.Context, q querier, table, where string, args ...a
 
 const videoCols = `id, server_id, series_id, episode, title, url, venue, status, position, scheduled_for, reacted_at,
 vod_url, patreon_url, patreon_at, youtube_url, youtube_at, notes, created_by,
-youtube_video_id, channel_title, duration_seconds, edit_url, suggested_by_id, suggested_by_name, editor_id, editor_name, created_at, updated_at`
+youtube_video_id, channel_title, duration_seconds, edit_url, suggested_by_id, suggested_by_name, editor_id, editor_name, source, added_by_name, created_at, updated_at`
 
 func scanVideo(r scanner) (Video, error) {
 	var v Video
@@ -810,7 +810,7 @@ func scanVideo(r scanner) (Video, error) {
 	var created, updated string
 	err := r.Scan(&v.ID, &server, &series, &v.Episode, &v.Title, &v.URL, &v.Venue, &v.Status, &v.Position,
 		&sched, &reacted, &v.VODURL, &v.PatreonURL, &patreon, &v.YouTubeURL, &youtube,
-		&v.Notes, &v.CreatedBy, &v.YouTubeVideoID, &v.ChannelTitle, &v.DurationSeconds, &v.EditURL, &v.SuggestedByID, &v.SuggestedByName, &v.EditorID, &v.EditorName, &created, &updated)
+		&v.Notes, &v.CreatedBy, &v.YouTubeVideoID, &v.ChannelTitle, &v.DurationSeconds, &v.EditURL, &v.SuggestedByID, &v.SuggestedByName, &v.EditorID, &v.EditorName, &v.Source, &v.AddedByName, &created, &updated)
 	if err != nil {
 		return Video{}, err
 	}
@@ -903,14 +903,14 @@ func createVideo(ctx context.Context, q querier, in Video) (Video, error) {
 	res, err := q.ExecContext(ctx, `
 INSERT INTO videos (server_id, series_id, episode, title, url, venue, status, position, scheduled_for, reacted_at,
     vod_url, patreon_url, patreon_at, youtube_url, youtube_at, notes, created_by,
-    youtube_video_id, channel_title, duration_seconds, edit_url, suggested_by_id, suggested_by_name, editor_id, editor_name, created_at, updated_at)
+    youtube_video_id, channel_title, duration_seconds, edit_url, suggested_by_id, suggested_by_name, editor_id, editor_name, source, added_by_name, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM videos WHERE server_id = ?),
-    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		in.ServerID, series, in.Episode, in.Title, in.URL, in.Venue, in.Status, in.ServerID,
 		fmtTimePtr(in.ScheduledFor), fmtTimePtr(in.ReactedAt),
 		in.VODURL, in.PatreonURL, fmtTimePtr(in.PatreonAt), in.YouTubeURL, fmtTimePtr(in.YouTubeAt),
 		in.Notes, in.CreatedBy, in.YouTubeVideoID, in.ChannelTitle, in.DurationSeconds, in.EditURL,
-		in.SuggestedByID, in.SuggestedByName, in.EditorID, in.EditorName, now, now)
+		in.SuggestedByID, in.SuggestedByName, in.EditorID, in.EditorName, in.Source, in.AddedByName, now, now)
 	if err != nil {
 		return Video{}, err
 	}
@@ -1255,6 +1255,7 @@ func (s *Store) ApproveSuggestion(ctx context.Context, serverID, id int64, v Vid
 		v.ServerID = serverID
 		v.SuggestedByID = cur.AuthorID
 		v.SuggestedByName = cur.AuthorName
+		v.Source = SourceSuggestion
 		if vid, err = createVideo(ctx, tx, v); err != nil {
 			return err
 		}

@@ -62,10 +62,15 @@ export interface Video {
   suggested_by_name: string
   editor_id: string
   editor_name: string
+  // How it was added; '' for older videos that couldn't be classified.
+  source: VideoSource
+  added_by_name: string
   created_by: string
   created_at: string
   updated_at: string
 }
+
+export type VideoSource = 'manual' | 'suggestion' | 'playlist' | ''
 
 export interface VideoCreate {
   title: string

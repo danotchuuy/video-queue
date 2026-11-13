@@ -329,6 +329,9 @@ func TestEndToEnd(t *testing.T) {
 	if ytVideo.YouTubeVideoID != "aaaaaaaaaa1" {
 		t.Fatalf("youtube_video_id = %q", ytVideo.YouTubeVideoID)
 	}
+	if ytVideo.Source != store.SourceManual || ytVideo.CreatedBy != modID || ytVideo.AddedByName != modID {
+		t.Fatalf("manual add: source %q, created_by %q, added_by_name %q", ytVideo.Source, ytVideo.CreatedBy, ytVideo.AddedByName)
+	}
 	do(mod, "GET", "/api/youtube/video?url=https://evil.example/watch?v=aaaaaaaaaa1", "", http.StatusBadRequest)
 
 	// Import episodes 1 and 3 of a playlist as a new series.
@@ -383,6 +386,9 @@ func TestEndToEnd(t *testing.T) {
 	decode(do(mod, "GET", "/api/servers/"+a+"/videos?status=queued&venue=stream", "", http.StatusOK), &streamQueue)
 	if len(streamQueue) == 0 || streamQueue[0].SuggestedByID != "7" || streamQueue[0].SuggestedByName != "viewer" {
 		t.Fatalf("approved video suggester = %+v", streamQueue)
+	}
+	if v := streamQueue[0]; v.Source != store.SourceSuggestion || v.CreatedBy != modID || v.AddedByName != modID {
+		t.Fatalf("approved video: source %q, created_by %q, added_by_name %q", v.Source, v.CreatedBy, v.AddedByName)
 	}
 
 	// Self-suggestion: the channel itself (Discord name "Team Four Star") suggests its own video.

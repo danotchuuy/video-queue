@@ -989,3 +989,16 @@ The suggestions channel only feeds the queue with YouTube videos.
   video: content without "youtu", or a finished lookup that found no video ID. They get
   `discard_reason = 'no_video'` (`store.DiscardNoVideo`); the Suggestions page shows
   "Auto-discarded: no YouTube link". Restoring one works like any manual restore; nothing re-discards it.
+
+## Video source and adder
+
+Each video records how it entered the queue and who added it (migration `013_video_source.sql`):
+
+- `videos.source` (`Video.Source`, `store.VideoSource`): `manual` (Add video form, `POST /videos`), `suggestion`
+  (approved from Suggestions; `ApproveSuggestion` always sets it), or `playlist` (series playlist import). Videos from
+  before the migration are backfilled to `suggestion` when they have a suggester or a linked suggestion, else `''` (unknown).
+- `videos.added_by_name` (`Video.AddedByName`): the adder's display name (global name, else username) at add time,
+  alongside the existing `created_by` Discord ID. Backfilled from `users`.
+- Neither is patchable.
+- **Queue page:** each card shows "Added manually by X", "From suggestions (suggested by Y), added by X" or
+  "Imported from playlist by X". Unknown-source videos fall back to "Suggested by Y" or "Added by X".

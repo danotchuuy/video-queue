@@ -629,6 +629,9 @@ func TestCreateVideo(t *testing.T) {
 	if v.Venue != store.VenueStream || v.Status != store.StatusQueued || v.CreatedBy != "u1" || v.Title != "Ep 1" {
 		t.Errorf("video = %+v", v)
 	}
+	if v.Source != store.SourceManual || v.AddedByName != "mod" {
+		t.Errorf("source = %q, added_by_name = %q", v.Source, v.AddedByName)
+	}
 
 	// Explicit venue wins.
 	rec = do(h, "POST", base+"/videos", `{"title":"x","series_id":`+itoa(s.ID)+`,"venue":"watch_party"}`)
@@ -888,6 +891,9 @@ func TestApproveSuggestion(t *testing.T) {
 	if resp.Suggestion.Status != store.SuggestionApproved || resp.Suggestion.ReviewedBy != "u1" ||
 		resp.Video.Venue != store.VenueStream || resp.Video.CreatedBy != "u1" || resp.Video.Status != store.StatusQueued {
 		t.Errorf("resp = %+v", resp)
+	}
+	if resp.Video.Source != store.SourceSuggestion || resp.Video.AddedByName != "mod" {
+		t.Errorf("source = %q, added_by_name = %q", resp.Video.Source, resp.Video.AddedByName)
 	}
 
 	// Already approved.
@@ -1742,6 +1748,9 @@ func TestImportIntoSeries(t *testing.T) {
 	}
 	if v := got.Videos[0]; v.Venue != store.VenueStream || v.Episode != "2" || v.SeriesID == nil || *v.SeriesID != s.ID {
 		t.Errorf("video = %+v", v)
+	}
+	if v := got.Videos[0]; v.Source != store.SourcePlaylist || v.CreatedBy != "u1" || v.AddedByName != "mod" {
+		t.Errorf("source = %q, created_by = %q, added_by_name = %q", v.Source, v.CreatedBy, v.AddedByName)
 	}
 
 	// Everything is present now: 200 with an empty list, not null.
