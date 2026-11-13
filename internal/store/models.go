@@ -167,12 +167,26 @@ type Video struct {
 	SuggestedByID   string `json:"suggested_by_id"`
 	SuggestedByName string `json:"suggested_by_name"`
 	// Who is editing it: a Discord user ID (app user) and/or a display name.
-	EditorID   string    `json:"editor_id"`
-	EditorName string    `json:"editor_name"`
-	CreatedBy  string    `json:"created_by"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	EditorID   string `json:"editor_id"`
+	EditorName string `json:"editor_name"`
+	// How it was added (VideoSource) and the adder's display name at that time.
+	// CreatedBy is the adder's Discord ID.
+	Source      VideoSource `json:"source"`
+	AddedByName string      `json:"added_by_name"`
+	CreatedBy   string      `json:"created_by"`
+	CreatedAt   time.Time   `json:"created_at"`
+	UpdatedAt   time.Time   `json:"updated_at"`
 }
+
+// VideoSource records how a video entered the queue. Videos added before
+// sources were tracked have "" unless they came from a suggestion.
+type VideoSource string
+
+const (
+	SourceManual     VideoSource = "manual"
+	SourceSuggestion VideoSource = "suggestion"
+	SourcePlaylist   VideoSource = "playlist"
+)
 
 // VideoPatch holds optional updates; nil fields are left unchanged.
 // ClearSeries and ClearSchedule set series_id / scheduled_for to NULL.

@@ -380,7 +380,7 @@ export default function Queue() {
                         {v.scheduled_for && v.notes && ' · '}
                         {v.notes}
                       </div>
-                      {v.suggested_by_name && <div className="muted small">Suggested by {v.suggested_by_name}</div>}
+                      <AddedBy video={v} />
                       </div>
                     </div>
                     <div className="btn-group">
@@ -410,4 +410,24 @@ export default function Queue() {
       )}
     </>
   )
+}
+
+// AddedBy says how a video entered the queue and who added it.
+function AddedBy({ video: v }: { video: Video }) {
+  const by = v.added_by_name ? ` by ${v.added_by_name}` : ''
+  let text: string
+  switch (v.source) {
+    case 'manual':
+      text = `Added manually${by}`
+      break
+    case 'playlist':
+      text = `Imported from playlist${by}`
+      break
+    case 'suggestion':
+      text = `From suggestions${v.suggested_by_name ? ` (suggested by ${v.suggested_by_name})` : ''}${v.added_by_name ? `, added${by}` : ''}`
+      break
+    default:
+      text = v.suggested_by_name ? `Suggested by ${v.suggested_by_name}` : v.added_by_name ? `Added${by}` : ''
+  }
+  return text ? <div className="muted small">{text}</div> : null
 }
