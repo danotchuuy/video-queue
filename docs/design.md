@@ -971,7 +971,8 @@ checks for queued videos first and, if there are any, asks: delete them too, kee
 ## Pipeline board (current)
 
 Columns: Reacted, Editing, Posted (statuses `patreon` + `youtube`; dropping into it sets `patreon`), Archived
-(status `skipped`, shown as "Archived" in the UI only, toggled by "Show archived"). Posted has "Not on: Patreon ·
+(status `skipped`, shown as "Archived" in the UI only, toggled by "Show archived"). While archived is hidden, dragging a card
+shows a fixed "Drop here to archive" zone at the bottom of the viewport that sets `skipped`. Posted has "Not on: Patreon ·
 YouTube" chips (client-side, on empty `patreon_url`/`youtube_url`). Each column has a sort select
 (`web/src/pipelineSort.ts`): queue order, title, series & episode (natural order), reacted newest/oldest, posted
 newest/oldest (first of patreon_at/youtube_at), last updated. Missing dates sort last, and ties fall back to queue

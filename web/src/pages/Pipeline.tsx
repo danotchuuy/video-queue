@@ -91,7 +91,9 @@ interface ColumnProps {
   children: ReactNode
 }
 
-function BoardColumn({ status, count, onDropVideo, sort, onSort, extra, children }: ColumnProps) {
+// useVideoDrop makes an element a drop target for dragged pipeline cards.
+// It returns whether a card is over it and the handlers to spread onto it.
+function useVideoDrop(onDropVideo: (id: number) => void) {
   // dragenter/dragleave also fire for child elements, so count them instead of toggling on each event
   const [depth, setDepth] = useState(0)
   const isOurs = (e: DragEvent) => e.dataTransfer.types.includes(DRAG_TYPE)
@@ -107,32 +109,36 @@ function BoardColumn({ status, count, onDropVideo, sort, onSort, extra, children
     }
   }, [])
 
+  const handlers = {
+    onDragEnter: (e: DragEvent) => {
+      if (!isOurs(e)) return
+      e.preventDefault()
+      setDepth((d) => d + 1)
+    },
+    onDragOver: (e: DragEvent) => {
+      if (!isOurs(e)) return
+      e.preventDefault() // required, otherwise drop never fires
+      e.dataTransfer.dropEffect = 'move'
+    },
+    onDragLeave: (e: DragEvent) => {
+      if (!isOurs(e)) return
+      setDepth((d) => Math.max(0, d - 1))
+    },
+    onDrop: (e: DragEvent) => {
+      if (!isOurs(e)) return
+      e.preventDefault()
+      setDepth(0)
+      const id = Number(e.dataTransfer.getData('text/plain'))
+      if (Number.isInteger(id)) onDropVideo(id)
+    },
+  }
+  return { over: depth > 0, handlers }
+}
+
+function BoardColumn({ status, count, onDropVideo, sort, onSort, extra, children }: ColumnProps) {
+  const { over, handlers } = useVideoDrop(onDropVideo)
   return (
-    <section
-      className={depth > 0 ? 'kanban-col drag-over' : 'kanban-col'}
-      aria-label={LABELS[status]}
-      onDragEnter={(e) => {
-        if (!isOurs(e)) return
-        e.preventDefault()
-        setDepth((d) => d + 1)
-      }}
-      onDragOver={(e) => {
-        if (!isOurs(e)) return
-        e.preventDefault() // required, otherwise drop never fires
-        e.dataTransfer.dropEffect = 'move'
-      }}
-      onDragLeave={(e) => {
-        if (!isOurs(e)) return
-        setDepth((d) => Math.max(0, d - 1))
-      }}
-      onDrop={(e) => {
-        if (!isOurs(e)) return
-        e.preventDefault()
-        setDepth(0)
-        const id = Number(e.dataTransfer.getData('text/plain'))
-        if (Number.isInteger(id)) onDropVideo(id)
-      }}
-    >
+    <section className={over ? 'kanban-col drag-over' : 'kanban-col'} aria-label={LABELS[status]} {...handlers}>
       <div className="pipeline-head">
         <h2 className="kanban-head">
           {LABELS[status]} <span className="muted">({count})</span>
@@ -156,6 +162,16 @@ function BoardColumn({ status, count, onDropVideo, sort, onSort, extra, children
         {count === 0 && <p className="kanban-empty muted small">Drop here</p>}
       </div>
     </section>
+  )
+}
+
+// ArchiveDrop stands in for the hidden Archived column while a card is dragged.
+function ArchiveDrop({ onDropVideo }: { onDropVideo: (id: number) => void }) {
+  const { over, handlers } = useVideoDrop(onDropVideo)
+  return (
+    <div className={over ? 'archive-drop drag-over' : 'archive-drop'} aria-label="Drop to archive" {...handlers}>
+      Drop here to archive
+    </div>
   )
 }
 
@@ -368,6 +384,7 @@ export default function Pipeline() {
           )
         })}
       </div>
+      {!showSkipped && dragId != null && <ArchiveDrop onDropVideo={(id) => moveVideo(id, 'skipped')} />}
       {selected && (
         <div className="details-wrap" style={{ top: panelTop }}>
           <VideoDetails
