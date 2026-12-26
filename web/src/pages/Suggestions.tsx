@@ -252,7 +252,7 @@ export default function Suggestions() {
           <VideoForm
             series={series.data ?? []}
             initial={{
-              ...emptyValues(),
+              ...emptyValues('stream'),
               url,
               title: heading || guess,
               channel_title: s.channel_title,

@@ -30,7 +30,7 @@ interface Reorder {
 
 export default function Queue() {
   const { id: sid } = useServer()
-  const [venue, setVenue] = useState<Venue>('watch_party')
+  const [venue, setVenue] = useState<Venue>('stream')
   const [adding, setAdding] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
